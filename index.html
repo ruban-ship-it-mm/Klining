@@ -587,8 +587,17 @@ async function enablePush() {
   const key = ok(await sb.rpc('get_vapid_public'));
   if (!key) throw new Error('Push ещё не настроен: руководитель должен выполнить «Первичную настройку push».');
   const reg = await swReady();
-  let sub = await reg.pushManager.getSubscription();
-  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromB64url(key) });
+
+  // Старую подписку (возможно с устаревшим ключом) удаляем и создаём новую
+  const old = await reg.pushManager.getSubscription();
+  if (old) {
+    await sb.rpc('delete_push_subscription', { p_endpoint: old.endpoint }).catch(() => {});
+    await old.unsubscribe();
+  }
+  const sub = await reg.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: fromB64url(key),
+  });
   await saveSub(sub);
 }
 
