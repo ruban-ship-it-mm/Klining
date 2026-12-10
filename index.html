@@ -1,17 +1,3 @@
-<script>
-window.addEventListener('error', e => {
-  document.body.insertAdjacentHTML('beforeend',
-    `<div style="position:fixed;bottom:0;left:0;right:0;background:#fee;color:#900;padding:10px;font:12px monospace;z-index:9999">
-      JS: ${e.message} @ ${e.filename}:${e.lineno}:${e.colno}
-    </div>`);
-});
-window.addEventListener('unhandledrejection', e => {
-  document.body.insertAdjacentHTML('beforeend',
-    `<div style="position:fixed;bottom:40px;left:0;right:0;background:#fee;color:#900;padding:10px;font:12px monospace;z-index:9999">
-      Promise: ${e.reason?.message || e.reason}
-    </div>`);
-});
-</script>
 <!doctype html>
 <html lang="ru">
 <head>
@@ -26,20 +12,17 @@ window.addEventListener('unhandledrejection', e => {
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Task Manager">
-<!-- Заранее открываем соединения с серверами -->
-<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+
 <link rel="preconnect" href="https://ahvreobecreuytpfxmeb.supabase.co" crossorigin>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<!-- Библиотека Supabase одним файлом -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script>
-  if (!window.supabase) {
-    document.write('<script src="https://unpkg.com/@supabase/supabase-js@2"><\/script>');
-  }
-</script>
-<!-- Шрифты грузятся в фоне и не задерживают показ страницы -->
+
+<!-- Библиотека Supabase: своя копия, без CDN-фолбэков -->
+<script src="vendor/supabase.js" defer></script>
+
+<!-- Шрифты в фоне, не блокируют показ страницы -->
 <link rel="stylesheet" media="print" onload="this.media='all'"
       href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@600;700&display=swap">
+
 <style>
   :root{
     --bg:#f4f5f9; --surface:#fff; --surface-2:#f1f3f8; --text:#0f172a; --muted:#64748b; --line:#e6e8f0;
@@ -66,7 +49,7 @@ window.addEventListener('unhandledrejection', e => {
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   [hidden]{display:none!important}
   html{-webkit-text-size-adjust:100%}
-{margin:0;font:15px/1.5 "Manrope",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+  body{margin:0;font:15px/1.5 "Manrope",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
        background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased}
   h1,h2,h3{font-weight:800}
   a{color:var(--accent);text-decoration:none}
@@ -74,44 +57,77 @@ window.addEventListener('unhandledrejection', e => {
   h3{font-size:17px;margin:0 0 10px;letter-spacing:-.01em}
 
   /* ---------- Шапка ---------- */
-  header{position:sticky;top:0;z-index:10;display:flex;justify-content:space-between;align-items:center;gap:10px;
-         padding:10px 16px;padding-top:calc(10px + env(safe-area-inset-top));background:var(--surface);
-         background:color-mix(in srgb,var(--surface) 82%,transparent);
-         backdrop-filter:saturate(180%) blur(16px);-webkit-backdrop-filter:saturate(180%) blur(16px);
-         border-bottom:1px solid var(--line)}
-  .logo{display:flex;align-items:center;gap:10px;color:var(--text);white-space:nowrap;
-        font-family:"Unbounded","Manrope",sans-serif;font-weight:700;font-size:18px;letter-spacing:-.03em}
+  header{
+    position:sticky;top:0;z-index:10;display:flex;justify-content:space-between;align-items:center;
+    gap:10px;padding:8px 14px;
+    padding-top:calc(8px + env(safe-area-inset-top));
+    padding-left:calc(14px + env(safe-area-inset-left));
+    padding-right:calc(14px + env(safe-area-inset-right));
+    background:var(--surface);border-bottom:1px solid var(--line);
+  }
+  .logo{display:flex;align-items:center;gap:10px;color:var(--text);white-space:nowrap;min-width:0;flex-shrink:1;
+        font-family:"Unbounded","Manrope",sans-serif;font-weight:700;font-size:16px;letter-spacing:-.03em}
+  .logo > span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .logo em{font-style:normal;background:linear-gradient(135deg,#4f46e5,#a855f7);
         -webkit-background-clip:text;background-clip:text;color:transparent}
-  .logo-icon{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;
+  .logo-icon{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;flex-shrink:0;
         background:linear-gradient(135deg,#4f46e5,#a855f7);color:#fff;font-size:17px;font-family:"Manrope",sans-serif;
         font-weight:800;box-shadow:0 4px 12px rgba(99,70,229,.35)}
   @media (prefers-color-scheme:dark){ .logo em{background-image:linear-gradient(135deg,#818cf8,#c084fc)} }
- 
-  @media (max-width:420px){ .logo{font-size:15px;gap:8px} .logo-icon{width:28px;height:28px;font-size:15px}
-    nav{gap:4px} nav a{padding:7px 9px;max-width:90px} }
+  @media (max-width:420px){ .logo{font-size:15px;gap:8px} .logo-icon{width:28px;height:28px;font-size:15px} }
   @media (max-width:360px){ .logo > span:last-child{display:none} }
 
-  main{max-width:960px;margin:0 auto;padding:16px 16px 110px}
+  .avatar-link{
+    width:38px;height:38px;border-radius:50%;flex-shrink:0;
+    display:grid;place-items:center;
+    background:linear-gradient(135deg,#4f46e5,#a855f7);color:#fff;
+    font-weight:800;font-size:14px;text-decoration:none;
+    box-shadow:0 4px 12px rgba(99,70,229,.35);transition:transform .1s;
+  }
+  .avatar-link:active{transform:scale(.94)}
+  .avatar-link.active{outline:2px solid var(--accent);outline-offset:2px}
+
+  main{max-width:960px;margin:0 auto;padding:16px 16px calc(100px + env(safe-area-inset-bottom))}
   #app > *{animation:fadeIn .22s ease both}
   @keyframes fadeIn{from{opacity:0}}
 
   #app > a:first-child:not(.panel){display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;
         background:var(--surface);box-shadow:var(--shadow);font-weight:600;font-size:14px;color:var(--text)}
 
-  /* Загрузка */
   .loading{text-align:center;padding:70px 0;color:var(--muted)}
   .loading::before{content:"";display:block;width:30px;height:30px;margin:0 auto 12px;
         border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
   @keyframes spin{to{transform:rotate(360deg)}}
 
+  .stale{background:var(--amber-soft);color:var(--amber);border-radius:12px;padding:8px 12px;font-size:13px;font-weight:600;margin-bottom:12px}
+
+  /* ---------- Нижняя панель ---------- */
+  #tabbar{
+    display:block;position:fixed;left:0;right:0;bottom:0;z-index:30;
+    padding:6px 8px calc(6px + env(safe-area-inset-bottom));
+    background:var(--surface);border-top:1px solid var(--line);
+  }
+  #tabbar .tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px}
+  #tabbar .tab{
+    position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;
+    padding:7px 2px;border-radius:12px;color:var(--muted);
+    font-size:10px;font-weight:700;letter-spacing:.01em;transition:color .15s,background .15s;
+  }
+  #tabbar .tab .ico{font-size:21px;line-height:1}
+  #tabbar .tab.active{color:var(--accent);background:var(--accent-soft)}
+  #tabbar .tab .dot{
+    position:absolute;top:3px;right:calc(50% - 16px);
+    min-width:16px;height:16px;padding:0 4px;border-radius:999px;
+    background:var(--red);color:#fff;font-size:10px;font-weight:800;display:grid;place-items:center;
+  }
+
   /* ---------- Фильтры ---------- */
   .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
   .toolbar select{width:auto;border-radius:999px;padding:9px 36px 9px 14px;font-size:14px;font-weight:600;
         background-color:var(--surface);box-shadow:var(--shadow)}
-  @media (max-width:640px){
-    .toolbar .btn.primary{position:fixed;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:20;
-        padding:15px 22px;border-radius:999px;font-size:16px;box-shadow:0 12px 30px rgba(79,70,229,.45)}
+  .toolbar .btn.primary{
+    position:fixed;right:16px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:25;
+    padding:15px 22px;border-radius:999px;font-size:16px;box-shadow:0 12px 30px rgba(79,70,229,.45);
   }
 
   /* ---------- Карточки ---------- */
@@ -121,17 +137,22 @@ window.addEventListener('unhandledrejection', e => {
   .empty::before{content:"📭";display:block;font-size:46px;margin-bottom:6px}
 
   .card{position:relative;display:flex;flex-direction:column;background:var(--surface);border-radius:var(--radius);
-        overflow:hidden;color:inherit;box-shadow:var(--shadow);transition:transform .15s,box-shadow .15s}
-  .card:hover{transform:translateY(-2px);box-shadow:var(--shadow-lg)}
+        overflow:hidden;color:inherit;box-shadow:var(--shadow);transition:transform .15s,box-shadow .15s;
+        content-visibility:auto;contain-intrinsic-size:auto 280px}
   .card:active{transform:scale(.98)}
   .card.late{box-shadow:0 0 0 2px var(--red),var(--shadow)}
   .card img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:var(--surface-2)}
-  .card-{padding:12px 14px 14px;display:grid;gap:2px}
-  .card- b{font-size:15px;line-height:1.3;margin-bottom:3px;display:-webkit-box;-webkit-line-clamp:2;
+  .card-body{padding:12px 14px 14px;display:grid;gap:2px}
+  .card-body b{font-size:15px;line-height:1.3;margin-bottom:3px;display:-webkit-box;-webkit-line-clamp:2;
         -webkit-box-orient:vertical;overflow:hidden}
-  .card- .muted{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .card-body .muted{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .card .badge{position:absolute;top:10px;left:10px;background:var(--surface);box-shadow:0 2px 10px rgba(0,0,0,.18)}
-  @media (max-width:520px){ .card-{padding:10px 11px 12px} .card- b{font-size:14px} }
+  @media (max-width:520px){ .card-body{padding:10px 11px 12px} .card-body b{font-size:14px} }
+  @media (hover:hover){ .card:hover{transform:translateY(-2px);box-shadow:var(--shadow-lg)} }
+
+  .ph-gone{aspect-ratio:4/3;width:100%;display:grid;place-items:center;text-align:center;padding:8px;
+        background:var(--surface-2);color:var(--muted);font-size:13px;font-weight:600;border-radius:14px}
+  .card .ph-gone{border-radius:0}
 
   /* ---------- Статусы ---------- */
   .badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:4px 10px;
@@ -152,8 +173,8 @@ window.addEventListener('unhandledrejection', e => {
   .photos{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin:4px 0 16px}
   figure{margin:0;position:relative}
   figure img{width:100%;max-height:460px;object-fit:contain;background:#0b0d12;border-radius:14px;display:block}
-  figcaption{position:absolute;top:10px;left:10px;padding:4px 11px;border-radius:999px;background:rgba(0,0,0,.6);
-        color:#fff;font-size:12px;font-weight:700;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+  figcaption{position:absolute;top:10px;left:10px;padding:4px 11px;border-radius:999px;background:rgba(0,0,0,.65);
+        color:#fff;font-size:12px;font-weight:700}
   figcaption .muted{color:rgba(255,255,255,.8);font-size:12px;font-weight:500}
   .preview{max-width:100%;max-height:260px;border-radius:12px;margin-top:4px;box-shadow:var(--shadow);display:block}
 
@@ -166,7 +187,7 @@ window.addEventListener('unhandledrejection', e => {
   input:focus,textarea:focus,select:focus{border-color:var(--accent);background-color:var(--surface);
         box-shadow:0 0 0 4px var(--accent-soft)}
   textarea{width:100%;resize:vertical;min-height:48px}
-  input[type=checkbox]{width:auto;width:20px;height:20px}
+  input[type=checkbox]{width:20px;height:20px}
   select{appearance:none;-webkit-appearance:none;padding-right:36px;background-repeat:no-repeat;
         background-position:right 12px center;
         background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
@@ -205,8 +226,7 @@ window.addEventListener('unhandledrejection', e => {
 
   /* ---------- Уведомления ---------- */
   .notif{position:relative;display:block;padding:12px 14px 12px 30px;margin:6px 0;border-radius:14px;
-         color:var(--text);font-size:14px;transition:background .15s}
-  .notif:hover{background:var(--surface-2)}
+         color:var(--text);font-size:14px}
   .notif.unread{background:var(--accent-soft);font-weight:600}
   .notif.unread::before{content:"";position:absolute;left:12px;top:19px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
   .notif .muted{font-weight:400;font-size:12px}
@@ -217,7 +237,7 @@ window.addEventListener('unhandledrejection', e => {
   .team tr:first-child td{border-top:0}
   .team td input,.team td select{width:100%}
   @media (max-width:640px){
-    .team,.team t,.team tr,.team td{display:block}
+    .team,.team tbody,.team tr,.team td{display:block}
     .team tr{display:grid;gap:6px;padding:12px 0;border-top:1px solid var(--line)}
     .team tr:first-child{border-top:0}
     .team td{padding:0;border:0}
@@ -255,8 +275,8 @@ window.addEventListener('unhandledrejection', e => {
 
   @media print{
     @page{size:A4;margin:12mm}
-    {background:#fff!important}
-    header,nav,.no-print{display:none!important}
+    body{background:#fff!important}
+    header,#tabbar,.no-print{display:none!important}
     main{padding:0!important;max-width:none}
     #app > *{animation:none!important}
     .report{box-shadow:none;padding:0;border-radius:0}
@@ -269,77 +289,13 @@ window.addEventListener('unhandledrejection', e => {
   .muted{color:var(--muted);font-size:13px}
   .red{color:var(--red);font-weight:700}
   @media (prefers-reduced-motion:reduce){ *{animation:none!important;transition:none!important} }
-  /* ---------- Скорость (особенно iPhone) ---------- */
-  header{background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none}
-  figcaption{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(0,0,0,.65)}
-  .card{content-visibility:auto;contain-intrinsic-size:auto 280px}
-  @media (hover:none){ .card:hover{transform:none;box-shadow:var(--shadow)} }
-      /* ---------- Лёгкий режим ---------- */
+
+  /* ---------- Лёгкий режим для слабых Android ---------- */
   html.lite #app > *{animation:none}
   html.lite *{transition:none!important}
-  html.lite .card,html.lite .panel,html.lite .btn,html.lite nav a,html.lite .toolbar select,
-  html.lite .preview,html.lite .logo-icon{box-shadow:none!important}
+  html.lite .card,html.lite .panel,html.lite .btn,html.lite #tabbar .tab,
+  html.lite .toolbar select,html.lite .preview,html.lite .logo-icon{box-shadow:none!important}
   html.lite .card,html.lite .panel{border:1px solid var(--line)}
-  html.lite header,html.lite figcaption{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-      .ph-gone{aspect-ratio:4/3;width:100%;display:grid;place-items:center;text-align:center;padding:8px;
-           background:var(--surface-2);color:var(--muted);font-size:13px;font-weight:600;border-radius:14px}
-  .card .ph-gone{border-radius:0}
-      /* ================= НАВИГАЦИЯ v2 ================= */
-/* Шапка */
-header{
-  display:flex;justify-content:space-between;align-items:center;
-  gap:10px;padding:8px 14px;
-  padding-top:calc(8px + env(safe-area-inset-top));
-  padding-left:calc(14px + env(safe-area-inset-left));
-  padding-right:calc(14px + env(safe-area-inset-right));
-}
-.logo{font-size:16px;min-width:0;flex-shrink:1}
-.logo > span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-
-/* Аватар в шапке */
-.avatar-link{
-  width:38px;height:38px;border-radius:50%;flex-shrink:0;
-  display:grid;place-items:center;
-  background:linear-gradient(135deg,#4f46e5,#a855f7);color:#fff;
-  font-weight:800;font-size:14px;text-decoration:none;
-  box-shadow:0 4px 12px rgba(99,70,229,.35);
-  transition:transform .1s;
-}
-.avatar-link:active{transform:scale(.94)}
-.avatar-link.active{outline:2px solid var(--accent);outline-offset:2px}
-
-/* Нижняя панель */
-#tabbar{
-  display:block;position:fixed;left:0;right:0;bottom:0;z-index:30;
-  padding:6px 8px calc(6px + env(safe-area-inset-bottom));
-  background:var(--surface);
-  background:color-mix(in srgb,var(--surface) 92%,transparent);
-  backdrop-filter:saturate(180%) blur(16px);-webkit-backdrop-filter:saturate(180%) blur(16px);
-  border-top:1px solid var(--line);
-}
-#tabbar .tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px}
-#tabbar .tab{
-  position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;
-  padding:7px 2px;border-radius:12px;color:var(--muted);
-  font-size:10px;font-weight:700;letter-spacing:.01em;
-  transition:color .15s,background .15s;
-}
-#tabbar .tab .ico{font-size:21px;line-height:1}
-#tabbar .tab.active{color:var(--accent);background:var(--accent-soft)}
-#tabbar .tab .dot{
-  position:absolute;top:3px;right:calc(50% - 16px);
-  min-width:16px;height:16px;padding:0 4px;border-radius:999px;
-  background:var(--red);color:#fff;font-size:10px;font-weight:800;
-  display:grid;place-items:center;
-}
-
-/* Отступ под бар + кнопка «Новая задача» над ним */
-main{padding-bottom:calc(100px + env(safe-area-inset-bottom))}
-.toolbar .btn.primary{
-  position:fixed;right:16px;
-  bottom:calc(96px + env(safe-area-inset-bottom));
-  z-index:25;
-}
 </style>
 </head>
 <body>
@@ -351,12 +307,13 @@ main{padding-bottom:calc(100px + env(safe-area-inset-bottom))}
 <main id="app"><p class="loading">Загрузка…</p></main>
 
 <script>
-      // Лёгкий режим для слабых Android: без теней и анимаций
+  // Лёгкий режим: без теней и анимаций
   (function () {
     var mem = navigator.deviceMemory || 8;
     if (/android/i.test(navigator.userAgent) && mem <= 4) document.documentElement.classList.add('lite');
   })();
-  // Показ ошибок запуска (с номером строки)
+
+  // Показ ошибок запуска вместо пустого экрана
   function showFatal(msg) {
     document.getElementById('app').innerHTML =
       '<div class="panel"><b>Ошибка запуска</b><br>' + String(msg).replace(/</g, '&lt;') +
@@ -376,10 +333,9 @@ main{padding-bottom:calc(100px + env(safe-area-inset-bottom))}
 
 <script type="module">
 // ---- Ожидание загрузки Supabase ----
-// ---- Ожидание загрузки Supabase ----
 if (!(window.supabase && window.supabase.createClient)) {
   window.appStarted = true;
-  window.showFatal('Не загрузилась библиотека Supabase. Проверьте интернет и нажмите Обновить.');
+  showFatal('Не загрузилась библиотека Supabase. Проверьте интернет и нажмите «Обновить».');
   throw new Error('no supabase');
 }
 
@@ -391,12 +347,6 @@ const SUPABASE_KEY = 'sb_publishable_FbutypTiax8lbAOWATVIFg_edKn1qj3';
 const TG_BOT       = '';
 const LOGIN_DOMAIN = '@obhod.local';
 // =========================================================
-
-if (SUPABASE_KEY.startsWith('ВСТАВЬТЕ')) {
-  window.appStarted = true;
-  window.showFatal('В index.html не вставлен ключ SUPABASE_KEY (раздел НАСТРОЙКИ).');
-  throw new Error('no key');
-}
 
 // ---------- Утилиты ----------
 const $   = s => document.querySelector(s);
@@ -414,10 +364,17 @@ const uuid    = () => crypto.randomUUID ? crypto.randomUUID()
   : Date.now().toString(36) + Math.random().toString(36).slice(2);
 const loading = () => { app.innerHTML = '<p class="loading">Загрузка…</p>'; };
 
-// Запрос не «висит» вечно (важно для Redmi и слабого интернета)
-function fetchWithTimeout(url, opts = {}) {
+// Локальный кэш данных (localStorage)
+const LS = {
+  get(k) { try { return JSON.parse(localStorage['c_' + k]); } catch { return null; } },
+  set(k, v) { try { localStorage['c_' + k] = JSON.stringify(v); } catch {} },
+};
+
+// ---------- Сеть ----------
+// Один запрос с таймаутом. Для чтения 15 с, для загрузки фото 120 с.
+function fetchWithTimeout(url, opts = {}, ms = 15000) {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 45000);
+  const timer = setTimeout(() => ctrl.abort(), ms);
   opts.signal?.addEventListener('abort', () => ctrl.abort());
   return fetch(url, { ...opts, signal: ctrl.signal })
     .catch(e => {
@@ -427,8 +384,26 @@ function fetchWithTimeout(url, opts = {}) {
     })
     .finally(() => clearTimeout(timer));
 }
-const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { 
-  global: { fetch: fetchWithTimeout },
+
+// Чтение повторяем до 2 раз с паузой; запись (POST/PATCH/DELETE) — без повторов
+async function fetchRetry(url, opts = {}) {
+  const isGet = (opts.method || 'GET').toUpperCase() === 'GET';
+  const isUpload = String(url).includes('/storage/');
+  const ms = isUpload ? 120000 : 15000;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await fetchWithTimeout(url, opts, ms);
+      if (isGet && res.status >= 500 && attempt < 2) throw new Error('retry');
+      return res;
+    } catch (e) {
+      if (!isGet || attempt >= 2) throw e;
+      await new Promise(r => setTimeout(r, 400 * 2 ** attempt + Math.random() * 200));
+    }
+  }
+}
+
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
+  global: { fetch: fetchRetry },
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
 });
 
@@ -461,7 +436,7 @@ function previewOn(input, img) {
 }
 
 // ---------- Фото ----------
-async function compress(file, max = 1600, quality = 0.8) {
+async function compress(file, max = 1280, quality = 0.8) {
   const img = await new Promise((res, rej) => {
     const i = new Image();
     i.onload = () => res(i);
@@ -479,15 +454,22 @@ async function compress(file, max = 1600, quality = 0.8) {
   return blob;
 }
 
+// Миниатюра лежит рядом: <id>_t.jpg. Для старых задач её нет — берём оригинал.
+const thumbOf = p => p ? p.replace(/\.jpg$/, '_t.jpg') : p;
+
 async function uploadPhoto(file) {
   if (!file || !file.size) throw new Error('Выберите фото');
-  const blob = await compress(file);
-  const path = `${me.id}/${uuid()}.jpg`;
-  ok(await sb.storage.from('photos').upload(path, blob, { contentType: 'image/jpeg' }));
-  return path;
+  const [full, thumb] = await Promise.all([compress(file, 1280, 0.8), compress(file, 480, 0.7)]);
+  const base = `${me.id}/${uuid()}`;
+  const r = await Promise.all([
+    sb.storage.from('photos').upload(base + '.jpg', full, { contentType: 'image/jpeg' }),
+    sb.storage.from('photos').upload(base + '_t.jpg', thumb, { contentType: 'image/jpeg' }),
+  ]);
+  r.forEach(ok);
+  return base + '.jpg';
 }
 
-// Ссылки на фото запоминаются на неделю — фото скачиваются один раз и дальше берутся из памяти телефона
+// Ссылки на фото кэшируются на неделю
 const URL_TTL = 7 * 86400;
 const urlCache = (() => { try { return JSON.parse(localStorage.photoUrls || '{}'); } catch { return {}; } })();
 function saveUrlCache() {
@@ -496,10 +478,16 @@ function saveUrlCache() {
     .sort((a, b) => b[1].exp - a[1].exp).slice(0, 1500);
   try { localStorage.photoUrls = JSON.stringify(Object.fromEntries(list)); } catch {}
 }
+// Ссылка из кэша без сети (если есть и живёт ещё сутки)
+const cachedUrl = p => {
+  const c = urlCache[p];
+  return c && c.url && c.exp > Date.now() + 86400e3 ? c.url : '';
+};
+
 async function signed(paths) {
   paths = [...new Set(paths.filter(Boolean))];
   const out = {}, need = [];
-  const minLife = Date.now() + 86400e3;          // ссылка должна жить ещё хотя бы сутки
+  const minLife = Date.now() + 86400e3;
   for (const p of paths) {
     const c = urlCache[p];
     if (c && c.exp > minLife) { if (c.url) out[p] = c.url; }
@@ -511,7 +499,7 @@ async function signed(paths) {
     const exp = Date.now() + (URL_TTL - 600) * 1000;
     (data || []).forEach((d, i) => {
       const p = d.path || need[i];
-      const url = d.signedUrl && !d.error ? d.signedUrl : '';   // '' — файла нет (старая задача без миниатюры)
+      const url = d.signedUrl && !d.error ? d.signedUrl : '';   // '' — файла нет
       if (url) out[p] = url;
       urlCache[p] = { url, exp };
     });
@@ -526,12 +514,23 @@ async function signedMany(paths) {
   for (let i = 0; i < paths.length; i += 100) Object.assign(out, await signed(paths.slice(i, i + 100)));
   return out;
 }
-// Фото удалено или не загрузилось — показываем заглушку вместо «битой» картинки
+
+// Миниатюра, а если её нет (старая задача) — оригинал
+async function thumbUrls(tasks) {
+  const thumbs = tasks.map(t => thumbOf(t.photo_before));
+  const out = await signed(thumbs);
+  const missing = tasks.filter(t => !out[thumbOf(t.photo_before)]).map(t => t.photo_before);
+  if (missing.length) Object.assign(out, await signed(missing));
+  return out;
+}
+const pickThumb = (urls, t) => urls[thumbOf(t.photo_before)] || urls[t.photo_before] || cachedUrl(thumbOf(t.photo_before)) || cachedUrl(t.photo_before) || '';
+
+// Фото удалено или не загрузилось — заглушка вместо битой картинки
 document.addEventListener('error', e => {
   const img = e.target;
   if (img.tagName !== 'IMG' || img.dataset.gone) return;
   img.dataset.gone = '1';
-  if (typeof urlCache !== 'undefined' && img.getAttribute('src')) {
+  if (img.getAttribute('src')) {
     for (const k in urlCache) if (urlCache[k].url === img.src) delete urlCache[k];
     saveUrlCache();
   }
@@ -540,6 +539,7 @@ document.addEventListener('error', e => {
   ph.textContent = '📷 Фото недоступно';
   img.replaceWith(ph);
 }, true);
+
 const getPeople = async () => ok(await sb.from('profiles').select('*').order('full_name'));
 
 // ================= PUSH-УВЕДОМЛЕНИЯ =================
@@ -615,22 +615,16 @@ async function showPushBanner() {
     <a href="#/profile" class="panel hint">🔔 <b>Включите уведомления</b>, чтобы не пропускать задачи →</a>`);
 }
 
-// ---------- Шапка ----------
 // ================= НАВИГАЦИЯ =================
-function initials(name){
-  const p = String(name||'').trim().split(/\s+/);
-  return ((p[0]?.[0]||'') + (p[1]?.[0]||'')).toUpperCase() || '👤';
+function initials(name) {
+  const p = String(name || '').trim().split(/\s+/);
+  return ((p[0]?.[0] || '') + (p[1]?.[0] || '')).toUpperCase() || '👤';
 }
 
 function renderNav() {
   const av = $('#avatarLink'), tabs = $('#tabbar');
   if (!av || !tabs) return;
-
-  if (!me) {
-    av.hidden = true;
-    tabs.innerHTML = '';
-    return;
-  }
+  if (!me) { av.hidden = true; tabs.innerHTML = ''; return; }
 
   const isM = me.role === 'manager';
   const h = location.hash || '#/';
@@ -656,7 +650,6 @@ function renderNav() {
     </a>
     ${tab('#/profile', '👤', 'Профиль', isProfile)}
   </div>`;
-
   refreshBell();
 }
 
@@ -692,7 +685,6 @@ async function route() {
   for (const [re, fn] of routes) {
     const m = h.match(re);
     if (!m) continue;
-    loading();
     try { await fn(m); }
     catch (e) {
       app.innerHTML = `<div class="panel">
@@ -703,10 +695,9 @@ async function route() {
     return;
   }
 }
-window.onhashchange = route;
-window.addEventListener('hashchange', renderNav);
+window.addEventListener('hashchange', () => { renderNav(); route(); });
 
-// Вернулись в приложение после перерыва — обновить список
+// Вернулись в приложение после перерыва — обновить
 let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { hiddenAt = Date.now(); return; }
@@ -752,7 +743,7 @@ async function onSession(session) {
   try { cached = JSON.parse(localStorage['me_' + uid] || 'null'); } catch {}
   if (cached) {
     me = cached;
-    try { renderNav(); } catch (e) { console.warn('renderNav:', e); }
+    renderNav();
     route();
   }
 
@@ -762,7 +753,7 @@ async function onSession(session) {
   catch (e) { error = e; }
 
   if (error || !data) {
-    if (cached && error) return;   // временно нет связи — работаем по кэшу
+    if (cached && error) return;   // нет связи — работаем по кэшу
     localStorage.removeItem('me_' + uid);
     me = null;
     const av = $('#avatarLink'), tabs = $('#tabbar');
@@ -782,14 +773,13 @@ async function onSession(session) {
   const changed = !cached || cached.role !== data.role || cached.full_name !== data.full_name;
   me = data;
   syncPush();
-  if (changed) {
-    try { renderNav(); } catch (e) { console.warn('renderNav:', e); }
-    route();
-  }
+  if (changed) { renderNav(); route(); }
 }
 
-// ---------- Список задач ----------
-async function renderList() {
+// ================= СПИСОК ЗАДАЧ (кэш-первый) =================
+let listSeq = 0;
+
+async function loadList() {
   const isM = me.role === 'manager';
   let q = sb.from('tasks')
     .select('id,title,status,photo_before,due_date,location,assignee:profiles!tasks_assignee_id_fkey(full_name)')
@@ -799,9 +789,14 @@ async function renderList() {
   if (filter.assignee) q = q.eq('assignee_id', filter.assignee);
 
   const [tasks, people] = await Promise.all([q.then(ok), isM ? getPeople() : []]);
-  const urls = await signed(tasks.flatMap(t => [t.photo_before, t.photo_after]));
+  const urls = await thumbUrls(tasks);
+  return { tasks, people, urls };
+}
 
+function drawList({ tasks, people }, urlOf, stale = false) {
+  const isM = me.role === 'manager';
   app.innerHTML = `
+    ${stale ? '<div class="stale">Нет связи. Показаны сохранённые данные.</div>' : ''}
     <div class="toolbar">
       ${isM ? '<a class="btn primary" href="#/new">+ Новая задача</a>' : ''}
       <select id="fStatus">
@@ -816,7 +811,7 @@ async function renderList() {
     <div class="grid">
       ${tasks.map(t => `
         <a class="card ${overdue(t) ? 'late' : ''}" href="#/task/${t.id}">
-          <img src="${urls[t.photo_before] || ''}" loading="lazy" decoding="async" alt="">
+          <img src="${urlOf(t)}" loading="lazy" decoding="async" alt="">
           ${badge(t.status)}
           <div class="card-body">
             <b>${esc(t.title)}</b>
@@ -835,6 +830,29 @@ async function renderList() {
     $('#fWho').onchange = e => { filter.assignee = e.target.value; renderList().catch(err => alert(err.message)); };
   }
 }
+
+async function renderList() {
+  const seq = ++listSeq;
+  const key = 'list:' + filter.status + ':' + filter.assignee + ':' + me.role;
+  const cached = LS.get(key);
+
+  // 1) Кэш показываем сразу, без спиннера
+  if (cached) drawList(cached, t => pickThumb({}, t));
+  else loading();
+
+  // 2) Свежие данные в фоне
+  try {
+    const fresh = await loadList();
+    if (seq !== listSeq) return;            // пользователь уже сменил фильтр
+    LS.set(key, { tasks: fresh.tasks, people: fresh.people });
+    drawList(fresh, t => pickThumb(fresh.urls, t));
+  } catch (e) {
+    if (seq !== listSeq) return;
+    if (cached) drawList(cached, t => pickThumb({}, t), true);   // есть кэш — не заменяем экран ошибкой
+    else throw e;
+  }
+}
+
 // ---------- Новая задача ----------
 async function renderNew() {
   if (me.role !== 'manager') { location.hash = '#/'; return; }
@@ -872,8 +890,14 @@ async function renderNew() {
     location.hash = '#/task/' + t.id;
   });
 }
+
 // ---------- Карточка задачи ----------
 async function renderTask(id) {
+  const key = 'task:' + id;
+  const cached = LS.get(key);
+  if (cached) drawTask(cached.t, cached.urls, true);   // сразу показываем сохранённое
+  else loading();
+
   const t = ok(await sb.from('tasks').select(`*,
       author:profiles!tasks_author_id_fkey(full_name),
       assignee:profiles!tasks_assignee_id_fkey(full_name),
@@ -881,29 +905,31 @@ async function renderTask(id) {
     .eq('id', id).maybeSingle());
   if (!t) throw new Error('Задача не найдена или нет доступа');
   t.comments.sort((a, b) => a.id - b.id);
-
-  // Подгружаем ссылки на фото «до» и «после»
   const urls = await signed([t.photo_before, t.photo_after]);
+  LS.set(key, { t, urls });
+  drawTask(t, urls, false);
 
-  // Права
+  // Помечаем уведомления прочитанными (не ждём)
+  sb.from('notifications').update({ is_read: true })
+    .eq('task_id', id).eq('is_read', false)
+    .then(() => refreshBell()).catch(() => {});
+}
+
+function drawTask(t, urls, fromCache) {
   const isM = me.role === 'manager';
   const canSubmit = t.status === 'open' && t.assignee_id === me.id;
   const canReview = t.status === 'review' && isM;
-
-  // Помечаем уведомления по задаче прочитанными (не ждём)
-  sb.from('notifications').update({ is_read: true })
-    .eq('task_id', id).eq('is_read', false)
-    .then(() => refreshBell())
-    .catch(() => {});
+  const id = t.id;
 
   const photo = (p, caption) => `
     <figure>
-      <a href="${urls[p] || '#'}" target="_blank"><img src="${urls[p] || ''}" alt=""></a>
+      <a href="${urls[p] || '#'}" target="_blank"><img src="${urls[p] || ''}" alt="" loading="lazy" decoding="async"></a>
       <figcaption>${caption}</figcaption>
     </figure>`;
 
   app.innerHTML = `
     <a href="#/">← К списку</a>
+    ${fromCache ? '<div class="stale">Обновляем…</div>' : ''}
     <div class="panel">
       <h2>${esc(t.title)} ${badge(t.status)}</h2>
       <div class="photos">
@@ -1155,7 +1181,7 @@ async function printReport(tasks, f, people) {
     Promise.all(imgs.map(i => i.complete ? null : new Promise(r => { i.onload = i.onerror = r; }))),
     new Promise(r => setTimeout(r, 60000)),
   ]);
-  $('#repInfo').textContent = `Задач: ${tasks.length}. В окне печати выберите «Сохранить как PDF». Отчёт также показан ниже.`;
+  $('#repInfo').textContent = `Задач: ${tasks.length}. В окне печати выберите «Сохранить как PDF».`;
 
   const oldTitle = document.title;
   document.title = `Отчёт по задачам ${f.from || ''}—${f.to || ''}`;
@@ -1313,6 +1339,7 @@ async function renderProfile() {
       full_name: fd.get('full_name').trim(),
       tg_chat_id: tg ? Number(tg) : null,
     }).eq('id', me.id).select().single());
+    localStorage['me_' + me.id] = JSON.stringify(me);
     renderNav();
     alert('Сохранено');
   });
@@ -1398,21 +1425,8 @@ on conflict (key) do update set value = excluded.value;`;
 }
 
 // ---------- Старт ----------
+window.appStarted = true;
 sb.auth.onAuthStateChange((_ev, session) => setTimeout(() => onSession(session), 0));
-</script>
-  <script>
-window.addEventListener('error', e => {
-  document.body.insertAdjacentHTML('beforeend',
-    `<div style="position:fixed;bottom:0;left:0;right:0;background:#fee;color:#900;padding:10px;font:12px monospace;z-index:9999;max-height:40vh;overflow:auto">
-      <b>JS:</b> ${e.message}<br><small>${e.filename}:${e.lineno}:${e.colno}</small>
-    </div>`);
-});
-window.addEventListener('unhandledrejection', e => {
-  document.body.insertAdjacentHTML('beforeend',
-    `<div style="position:fixed;bottom:0;left:0;right:0;background:#fee;color:#900;padding:10px;font:12px monospace;z-index:9999">
-      <b>Promise:</b> ${e.reason && (e.reason.message || e.reason)}
-    </div>`);
-});
 </script>
 </body>
 </html>
