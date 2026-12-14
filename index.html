@@ -296,6 +296,7 @@
   html.lite .card,html.lite .panel,html.lite .btn,html.lite #tabbar .tab,
   html.lite .toolbar select,html.lite .preview,html.lite .logo-icon{box-shadow:none!important}
   html.lite .card,html.lite .panel{border:1px solid var(--line)}
+      .rep-chip{position:absolute;top:10px;right:10px;background:var(--surface);color:var(--accent);font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;box-shadow:0 2px 10px rgba(0,0,0,.18)}
 </style>
 </head>
 <body>
@@ -791,7 +792,7 @@ let listSeq = 0;
 async function loadList() {
   const isM = me.role === 'manager';
   let q = sb.from('tasks')
-    .select('id,title,status,photo_before,due_date,location,assignee:profiles!tasks_assignee_id_fkey(full_name)')
+    .select('id,title,status,photo_before,due_date,location,template_id,assignee:profiles!tasks_assignee_id_fkey(full_name)')
     .order('id', { ascending: false }).limit(40);
   if (filter.status === 'active') q = q.in('status', ['open', 'review']);
   else if (filter.status !== 'all') q = q.eq('status', filter.status);
@@ -822,6 +823,7 @@ function drawList({ tasks, people }, urlOf, stale = false) {
         <a class="card ${overdue(t) ? 'late' : ''}" href="#/task/${t.id}">
           <img src="${urlOf(t)}" loading="lazy" decoding="async" alt="">
           ${badge(t.status)}
+          ${t.template_id ? '<span class="rep-chip">🔁 Повторяется</span>' : ''}
           <div class="card-body">
             <b>${esc(t.title)}</b>
             ${t.location ? `<span class="muted">📍 ${esc(t.location)}</span>` : ''}
