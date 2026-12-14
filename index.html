@@ -653,6 +653,7 @@ function renderNav() {
 
   tabs.innerHTML = `<div class="tabs">
     ${tab('#/', '🏠', 'Задачи', listActive)}
+    ${isM ? tab('#/repeats', '🔁', 'Повторы', h.startsWith('#/repeats')) : ''}
     ${isM ? tab('#/reports', '📊', 'Отчёты', h.startsWith('#/reports')) : ''}
     <a class="tab ${h.startsWith('#/notifications') ? 'active' : ''}" href="#/notifications">
       <span class="ico">🔔</span><span>События</span>
@@ -679,6 +680,7 @@ setInterval(refreshBell, 60000);
 
 // ================= РОУТИНГ =================
 const routes = [
+        [/^#\/repeats$/,        () => renderRepeats()],
   [/^#\/new$/,            () => renderNew()],
   [/^#\/task\/(\d+)$/,    m  => renderTask(+m[1])],
   [/^#\/notifications$/,  () => renderNotifications()],
@@ -1479,7 +1481,31 @@ on conflict (key) do update set value = excluded.value;`;
     alert('Скопировано');
   };
 }
-
+// ---------- Повторы (руководитель) ----------
+async function renderRepeats() {
+  if (me.role !== 'manager') { location.hash = '#/'; return; }
+  const rows = ok(await sb.from('task_templates').select('*, assignee:profiles!task_templates_assignee_id_fkey(full_name)')
+    .order('id', { ascending: false }));
+  const names = { daily: 'Каждый день', every: 'Раз в N дней', weekly: 'Каждую неделю', monthly: 'Каждый месяц' };
+  app.innerHTML = `
+    <div class="panel">
+      <h2>🔁 Повторы</h2>
+      <p class="muted">Здесь задачи, которые создаются сами. Остановить можно кнопкой.</p>
+      ${rows.map(r => `
+        <div class="notif">
+          <b>${esc(r.title)}</b><br>
+          👤 ${esc(r.assignee?.full_name)} · ${names[r.repeat]}${r.repeat === 'every' ? ` (${r.every_days} дн.)` : ''}<br>
+          <span class="muted">Следующая задача: ${fmtDate(r.next_run)} ${r.active ? '' : '· остановлено'}</span><br>
+          ${r.active ? `<button class="btn danger" data-stop="${r.id}">⏹ Остановить</button>` : ''}
+        </div>`).join('') || '<p class="muted">Повторов пока нет</p>'}
+    </div>`;
+  app.querySelectorAll('[data-stop]').forEach(b => b.onclick = async () => {
+    try {
+      ok(await sb.from('task_templates').update({ active: false }).eq('id', b.dataset.stop));
+      renderRepeats();
+    } catch (e) { alert(e.message); }
+  });
+}
 // ---------- Старт ----------
 window.appStarted = true;
 sb.auth.onAuthStateChange((_ev, session) => setTimeout(() => onSession(session), 0));
