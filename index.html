@@ -125,9 +125,19 @@
   .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
   .toolbar select{width:auto;border-radius:999px;padding:9px 36px 9px 14px;font-size:14px;font-weight:600;
         background-color:var(--surface);box-shadow:var(--shadow)}
-  .toolbar .btn.primary{
-    position:fixed;right:16px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:25;
-    padding:15px 22px;border-radius:999px;font-size:16px;box-shadow:0 12px 30px rgba(79,70,229,.45);
+    .fab{
+    position:fixed;
+    right:16px;
+    bottom:calc(96px + env(safe-area-inset-bottom));
+    z-index:100;
+    padding:15px 22px;
+    border-radius:999px;
+    font-size:16px;
+    box-shadow:0 12px 30px rgba(79,70,229,.45);
+    pointer-events:auto;
+  }
+  @media (max-width:520px){
+    .fab{right:12px;padding:14px 18px;font-size:15px}
   }
 
   /* ---------- Карточки ---------- */
@@ -807,10 +817,9 @@ async function loadList() {
 
 function drawList({ tasks, people }, urlOf, stale = false) {
   const isM = me.role === 'manager';
-  app.innerHTML = `
+   app.innerHTML = `
     ${stale ? '<div class="stale">Нет связи. Показаны сохранённые данные.</div>' : ''}
     <div class="toolbar">
-      ${isM ? '<a class="btn primary" href="#/new">+ Новая задача</a>' : ''}
       <select id="fStatus">
         <option value="active">Активные</option>
         <option value="review">На проверке</option>
@@ -833,7 +842,8 @@ function drawList({ tasks, people }, urlOf, stale = false) {
             ${t.due_date ? `<span class="muted ${overdue(t) ? 'red' : ''}">⏰ до ${fmtDate(t.due_date)}</span>` : ''}
           </div>
         </a>`).join('') || '<p class="empty">Задач нет</p>'}
-    </div>`;
+    </div>
+    ${isM ? '<a class="btn primary fab" href="#/new">+ Новая задача</a>' : ''}`;
 
   showPushBanner();
   $('#fStatus').value = filter.status;
