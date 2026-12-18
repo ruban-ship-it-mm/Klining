@@ -223,7 +223,16 @@
   .action > b{display:block;font-size:16px;margin-bottom:2px}
   .action input,.action textarea{background-color:var(--surface)}
   @media (max-width:520px){ .action .btn{width:100%;margin:4px 0} }
-
+  .task-desc{
+    background:var(--surface-2);
+    border-radius:14px;
+    padding:12px 14px;
+    margin:12px 0;
+    font-size:14px;
+    line-height:1.45;
+    overflow-wrap:anywhere;
+  }
+  .task-desc > b{display:block;font-size:13px;color:var(--muted);margin-bottom:4px;font-weight:700}
   /* ---------- Комментарии ---------- */
   .comment{background:var(--surface-2);border-radius:4px 16px 16px 16px;padding:10px 14px;margin:10px 0;
            width:fit-content;max-width:100%;min-width:60%}
@@ -1011,6 +1020,11 @@ function drawTask(t, urls, fromCache) {
         <span class="muted">Поставил: ${esc(t.author?.full_name)} · ${fmt(t.created_at)}
         ${t.closed_at ? ` · Принята: ${fmt(t.closed_at)}` : ''}</span>
       </p>
+      ${t.description ? `
+      <div class="task-desc">
+        <b>Подробности</b>
+        <div>${nl2br(t.description)}</div>
+      </div>` : ''}
       ${t.photos_purged_at ? `<p class="muted">🗂 Фото удалены автоматически ${fmt(t.photos_purged_at)} (хранятся 3 месяца после закрытия).</p>` : ''}
 
       ${canSubmit ? `
